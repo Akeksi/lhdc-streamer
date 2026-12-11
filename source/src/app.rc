@@ -1,0 +1,80 @@
+#include <windows.h>
+#include "resource.h"
+
+IDI_APP             ICON    "../assets/lhdc_app.ico"
+IDI_TRAY_IDLE       ICON    "../assets/tray_idle.ico"
+IDI_TRAY_CONNECTED  ICON    "../assets/tray_connected.ico"
+IDI_TRAY_STREAMING  ICON    "../assets/tray_streaming.ico"
+
+IDR_SPLASH_CARD     RCDATA  "../assets/splash_card.bin"
+
+IDD_HEADPHONES DIALOGEX 0, 0, 366, 233
+STYLE DS_SETFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "LHDC Streamer"
+FONT 10, "Segoe UI"
+BEGIN
+    LTEXT           "", IDC_PICK_STATUS, 11, 9, 344, 12, SS_NOPREFIX
+    LTEXT           "", IDC_PICK_DETAILS, 11, 23, 344, 21, SS_NOPREFIX
+    GROUPBOX        "Headphones", -1, 7, 45, 352, 109
+    LISTBOX         IDC_PICK_LIST, 14, 57, 338, 58,
+                    LBS_NOTIFY | LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "", IDC_PICK_HINT, 14, 118, 338, 10, SS_NOPREFIX
+    PUSHBUTTON      "Se&arch", IDC_PICK_SEARCH, 14, 132, 76, 15
+    PUSHBUTTON      "&Connect", IDOK, 95, 132, 76, 15
+    PUSHBUTTON      "&Reconnect", IDC_PICK_RECONNECT, 176, 132, 76, 15
+    GROUPBOX        "Playback", -1, 7, 158, 352, 46
+    LTEXT           "&Bitrate", -1, 14, 171, 44, 11
+    COMBOBOX        IDC_PICK_BITRATE, 61, 168, 88, 85, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "&Noise control", -1, 162, 171, 66, 11
+    COMBOBOX        IDC_PICK_ANC, 233, 168, 119, 96, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "", IDC_PICK_MAX_RATE, 14, 189, 135, 11, SS_NOPREFIX
+    CONTROL         "&Hi-res codec", IDC_PICK_HIRES, "Button", BS_CHECKBOX | WS_TABSTOP, 162, 186, 83, 14
+    CONTROL         "&Game mode", IDC_PICK_GAME, "Button", BS_CHECKBOX | WS_TABSTOP, 254, 186, 98, 14
+    PUSHBUTTON      "&Volume mixer", IDC_PICK_VOLUME, 7, 211, 115, 16
+    PUSHBUTTON      "Se&ttings...", IDC_PICK_SETTINGS, 216, 211, 68, 16
+    PUSHBUTTON      "Close", IDCANCEL, 291, 211, 68, 16
+END
+
+IDD_DRIVER_WIZARD DIALOGEX 0, 0, 366, 202
+STYLE DS_SETFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Bluetooth driver setup"
+FONT 10, "Segoe UI"
+BEGIN
+    LTEXT           "Select the adapter to identify its Windows device instance.", IDC_DRV_TITLE, 11, 10, 344, 14
+    LISTBOX         IDC_DRV_LIST, 11, 28, 344, 55,
+                    LBS_NOTIFY | LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "Device instance ID", -1, 11, 90, 344, 11
+    EDITTEXT        IDC_DRV_INSTANCE, 11, 103, 344, 14, ES_READONLY | ES_AUTOHSCROLL | WS_TABSTOP
+    LTEXT           "", IDC_DRV_NOTE, 11, 125, 344, 49, SS_NOPREFIX
+    PUSHBUTTON      "Open &Device Manager", IDC_DRV_MANAGER, 11, 176, 115, 18
+    PUSHBUTTON      "Re&fresh", IDC_DRV_REFRESH, 237, 176, 55, 18
+    PUSHBUTTON      "Close", IDCANCEL, 300, 176, 55, 18
+END
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION 0,9,1,0
+ PRODUCTVERSION 0,9,1,0
+ FILEFLAGSMASK 0x3fL
+ FILEFLAGS 0x0L
+ FILEOS VOS_NT_WINDOWS32
+ FILETYPE VFT_APP
+ FILESUBTYPE 0x0L
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904b0"
+        BEGIN
+            VALUE "CompanyName",      "LHDC Streamer"
+            VALUE "FileDescription",  "LHDC Streamer"
+            VALUE "FileVersion",      "0.9.1.0"
+            VALUE "InternalName",     "lhdc_streamer"
+            VALUE "OriginalFilename", "lhdc_streamer.exe"
+            VALUE "ProductName",      "LHDC Streamer"
+            VALUE "ProductVersion",   "0.9.1"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 1200
+    END
+END

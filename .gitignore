@@ -1,0 +1,24 @@
+# Runtime state (written next to the exe)
+*.tlv
+lhdc_device.txt
+lhdc_status.txt
+*.flag
+run_log.txt
+hci_dump.pklg
+*.pklg
+err.txt
+out.txt
+*.part
+
+# Build output (the exe ships as a release asset)
+source/build/
+build/
+lhdc_streamer.exe
+*.zip
+lhdc_prefs.ini
+lhdc_case.txt
+mediatek/
+realtek/
+/intel/
+dist/
+source/assets/preview_all.png
