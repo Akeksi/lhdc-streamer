@@ -6,7 +6,7 @@
 Windows apps ──► playback device ──(WASAPI loopback)──► lhdc_streamer ──► LHDC v5 encoder ──► BTstack ──► USB dongle ──► earbuds
 ```
 
-Status: **v0.9.1.** Source and releases: https://github.com/Akeksi/lhdc-streamer. Free for personal, non-commercial use only (due to BTstack); independent project not affiliated with Savitech (LHDC), OnePlus, OPPO, MediaTek, Realtek, or Intel. Tested against OnePlus Buds Pro 2: streams LHDC v5 at 48 kHz / 24-bit / 500–1000 kbps with battery readout, noise control, dark-theme native GUI, and built-in WinUSB driver setup/restore wizard.
+Source version **v0.9.2**. Source and releases: https://github.com/Akeksi/lhdc-streamer. Free for personal, non-commercial use only (due to BTstack); independent project not affiliated with Savitech (LHDC), OnePlus, OPPO, MediaTek, Realtek, or Intel. Tested against OnePlus Buds Pro 2: streams LHDC v5 at 48 kHz / 24-bit / 500–1000 kbps with battery readout, noise control, dark-theme native GUI, and built-in WinUSB driver setup/restore wizard.
 
 ## What you need
 
@@ -18,7 +18,7 @@ Status: **v0.9.1.** Source and releases: https://github.com/Akeksi/lhdc-streamer
 
 1. **Virtual cable (recommended).** Install VB-Audio Virtual Cable. In *Sound settings → More sound settings → Playback*, set **CABLE Input** as the default device. Then go to *Properties → Advanced* and choose **24 bit, 48000 Hz** (or 96000 Hz if you want 96 kHz LHDC).
 2. **Give the dongle to the program.** Download **Zadig** from zadig.akeo.ie and run it. Choose *Options → List All Devices*, select **your USB dongle** (make sure it's not the built-in adapter: unplug the dongle and see which entry disappears), pick **WinUSB**, then *Replace Driver*.
-   - To undo: in Device Manager, right-click the dongle → *Uninstall device*, tick *Delete the driver*, then unplug and replug it.
+   - To undo, see [Restore Windows Bluetooth](#restore-windows-bluetooth).
 3. **Pair mode.** Put both buds in the case, leave the lid open, and hold the button on the case until the light flashes.
 
 ## Run
@@ -191,6 +191,8 @@ Right now the streamer only sends LHDC v5. Headphones without LHDC v5 connect, b
 | Intel | built-in laptop cards | warm start and experimental firmware loading for supported bootloaders | warm start on Dell 8087:0026 |
 | Qualcomm | built-in laptop cards | not supported | |
 
+**Roomfix and keyboard volume.** Click the volume keys button until it reads **Volume keys: Windows**. Volume up, down and mute then pass through to Windows and utilities such as Roomfix during playback. Choose **Volume keys: Buds** to route them back to the headphones. The preference persists.
+
 **Choosing.** With more than one adapter on WinUSB, pick one in the tray's **Bluetooth adapter** menu (the streamer restarts itself), or set `dongle=` in the preferences. Automatic prefers plug-in dongles over built-in cards. Pairings belong to the adapter, so headphones must be paired again after a switch.
 
 ### Using the built-in Bluetooth card
@@ -202,7 +204,11 @@ Read this first: while the built-in card is on WinUSB, **Windows has no Bluetoot
 3. Choose **WinUSB** → *Replace Driver*.
 4. Start the streamer, choose the card under **Bluetooth adapter**, and answer **Yes** when it asks to download the firmware. Then pair the headphones.
 
-To give it back to Windows: Device Manager → right-click the adapter (under *Universal Serial Bus devices*) → *Uninstall device*, tick *Delete the driver*, then *Action → Scan for hardware changes* (or restart).
+### Restore Windows Bluetooth
+
+Open **Settings → Bluetooth adapter → Driver setup**. Match the device instance ID, select the WinUSB adapter and click **Restore to Windows**. Confirmation ends playback and asks for administrator approval. The helper waits for the streamer to exit, requests Windows driver rollback for that instance and checks for the Windows Bluetooth service (BTHUSB). Restart if prompted.
+
+If Windows has no rollback driver, open Device Manager and match **Properties → Details → Device instance path**. Choose **Update driver → Browse my computer → Let me pick** and select a compatible Bluetooth driver. If none appears, install the adapter or laptop manufacturer's Bluetooth driver. Other adapters can share the same driver package, so avoid deleting shared packages.
 
 ### Realtek dongles (TP-Link UB500/UB600, ASUS BT500 and similar)
 

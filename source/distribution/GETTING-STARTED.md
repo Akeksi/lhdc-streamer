@@ -1,4 +1,4 @@
-# LHDC Streamer 0.9.1 private test
+# LHDC Streamer 0.9.2 private test
 
 Use Windows, LHDC v5 earbuds, and a spare compatible USB Bluetooth dongle. The
 streamer uses the spare dongle directly through WinUSB. Keep your regular
@@ -67,8 +67,9 @@ firmware image in the local intel folder and offers to download it when
 needed. If no supported image is found or loading fails, use the original
 Bluetooth driver to initialize the controller.
 
-To go back to Windows Bluetooth, quit the streamer. In Device Manager,
-restore the original driver for the Bluetooth interface. For a built-in
-Intel radio, reinstall the laptop maker's Bluetooth driver if it is missing,
-then restart Windows. For a spare USB dongle, you can uninstall its WinUSB
-device and reconnect the dongle so Windows can load its normal driver.
+To go back to Windows Bluetooth, open **Settings > Bluetooth adapter >
+Driver setup**. Match the device instance ID and select **Restore to Windows**.
+Confirm to quit the streamer and approve driver rollback. Restart if requested.
+If Windows has no backup, use Device Manager on the same instance and choose
+**Update driver > Browse my computer > Let me pick**. Select a compatible
+Bluetooth driver or install the manufacturer's Bluetooth driver.

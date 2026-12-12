@@ -379,8 +379,8 @@ static void style_dark_dialog(HWND dialog) {
                 set_theme(child, L"DarkMode_Explorer", NULL);
             } else if (!_wcsicmp(cls, L"Button")) {
                 LONG st = GetWindowLongW(child, GWL_STYLE) & BS_TYPEMASK;
-                if (st == BS_GROUPBOX || st == BS_CHECKBOX || st == BS_AUTOCHECKBOX) {
-                    // Disable light visual style on groupbox/checkbox text so WM_CTLCOLORSTATIC paints crisp light text
+                if (st == BS_GROUPBOX) {
+                    // Disable light visual style on group box text so WM_CTLCOLORSTATIC paints crisp light text
                     set_theme(child, L"", L"");
                 } else {
                     set_theme(child, L"DarkMode_Explorer", NULL);
@@ -496,7 +496,24 @@ static void refresh_headphones(HWND dialog) {
     to_wide(details, text, ARRAYSIZE(text));
     SetDlgItemTextW(dialog, IDC_PICK_DETAILS, text);
 
+    snprintf(details, sizeof(details), "No Bluetooth adapter selected");
+    for (int i = 0; i < s.nradios && i < TRAY_MAX_RADIOS; i++) {
+        if (!s.radios[i].current) continue;
+        snprintf(details, sizeof(details), "Adapter   [%s]   %s", s.radios[i].id, s.radios[i].name);
+        break;
+    }
+    to_wide(details, text, ARRAYSIZE(text));
+    SetDlgItemTextW(dialog, IDC_PICK_ADAPTER, text);
+
+    bool buds_keys = s.volume_keys && s.volume_mode != 2;
+    SetDlgItemTextW(dialog, IDC_PICK_KEYS, buds_keys ? L"Volume &keys: Buds" : L"Volume &keys: Windows");
+    CheckDlgButton(dialog, IDC_PICK_KEYS, buds_keys ? BST_CHECKED : BST_UNCHECKED);
+    EnableWindow(GetDlgItem(dialog, IDC_PICK_KEYS), s.volume_mode != 2);
     bool control = s.adapter_ready && s.control_ok;
+    SetDlgItemTextW(dialog, IDC_PICK_HIRES, !control || s.hires < 0 ? L"&Hi-res codec" :
+                    s.hires ? L"&Hi-res: On" : L"&Hi-res: Off");
+    SetDlgItemTextW(dialog, IDC_PICK_GAME, !control || s.game < 0 ? L"&Game mode" :
+                    s.game ? L"&Game mode: On" : L"&Game mode: Off");
     show_choice(dialog, IDC_PICK_BITRATE, bitrate_choices, ARRAYSIZE(bitrate_choices), s.fixed_kbps);
     show_choice(dialog, IDC_PICK_ANC, anc_choices, ARRAYSIZE(anc_choices), s.anc);
     EnableWindow(GetDlgItem(dialog, IDC_PICK_BITRATE), s.adapter_ready);
@@ -603,6 +620,11 @@ static INT_PTR CALLBACK headphone_proc(HWND dialog, UINT msg, WPARAM wp, LPARAM 
                     }
                     return TRUE;
                 }
+                case IDC_PICK_KEYS:
+                    if (on_command && IsWindowEnabled(GetDlgItem(dialog, IDC_PICK_KEYS)))
+                        on_command(IsDlgButtonChecked(dialog, IDC_PICK_KEYS) == BST_CHECKED ?
+                                   "pref volume_keys off" : "pref volume_keys on");
+                    return TRUE;
                 case IDC_PICK_VOLUME:
                     ShellExecuteW(dialog, L"open", L"ms-settings:apps-volume", NULL, NULL, SW_SHOWNORMAL);
                     return TRUE;
@@ -723,7 +745,7 @@ static void show_menu(HWND owner, const POINT *anchor) {
     }
     switch (id) {
         case ID_HEADPHONES:       open_headphones(true); break;
-        case ID_DRIVER_WIZARD:    driver_wizard_open(owner, app_icon_large, app_icon_small); break;
+        case ID_DRIVER_WIZARD:    driver_wizard_open(owner, app_icon_large, app_icon_small, on_command); break;
         case ID_PREFER:           cmd = s.preferred ? "prefer off" : "prefer"; break;
         case ID_VOL_AUTO:         cmd = "pref volume auto"; break;
         case ID_VOL_SOFT:         cmd = "pref volume software"; break;
@@ -763,6 +785,22 @@ static LRESULT CALLBACK key_hook(int code, WPARAM wp, LPARAM lp) {
         }
     }
     return CallNextHookEx(NULL, code, wp, lp);
+}
+
+// Keep the hook completely out of Roomfix's path when Windows owns the keys.
+static HHOOK volume_hook;
+
+static void sync_volume_hook(void) {
+    EnterCriticalSection(&lock);
+    bool wanted = cur.streaming && cur.volume_keys && cur.volume_mode != 2;
+    LeaveCriticalSection(&lock);
+    if (wanted && !volume_hook) {
+        volume_hook = SetWindowsHookExW(WH_KEYBOARD_LL, key_hook, GetModuleHandleW(NULL), 0);
+        if (!volume_hook) tray_notify("Volume keys", "Could not capture volume keys. Windows still handles them.");
+    } else if (!wanted && volume_hook) {
+        UnhookWindowsHookEx(volume_hook);
+        volume_hook = NULL;
+    }
 }
 
 // ------------------------------------------------------------------ window
@@ -805,6 +843,7 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             }
             return 0;
         case WM_REFRESH:
+            sync_volume_hook();
             apply(false);
             if (headphone_window) refresh_headphones(headphone_window);
             return 0;
@@ -815,6 +854,8 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             balloon();
             return 0;
         case WM_DESTROY: {
+            if (volume_hook) UnhookWindowsHookEx(volume_hook);
+            volume_hook = NULL;
             if (headphone_window) DestroyWindow(headphone_window);
             NOTIFYICONDATAW nid;
             memset(&nid, 0, sizeof(nid));
@@ -864,7 +905,6 @@ static DWORD WINAPI tray_thread(LPVOID arg) {
     apply(true);
     SetTimer(hwnd, 1, 1000, NULL);
     SetEvent(ready);
-    SetWindowsHookExW(WH_KEYBOARD_LL, key_hook, GetModuleHandleW(NULL), 0);
 
     MSG m;
     while (GetMessageW(&m, NULL, 0, 0) > 0) {

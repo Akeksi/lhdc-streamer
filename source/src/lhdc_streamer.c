@@ -47,7 +47,7 @@
 #include "btstack_stdin.h"
 #include "classic/rfcomm.h"
 
-#define APP_VERSION        "0.9.1"
+#define APP_VERSION        "0.9.2"
 #define DEVICE_FILE        "lhdc_device.txt"
 #define TICK_MS            5
 #define CLIMB_INITIAL_MS   10000

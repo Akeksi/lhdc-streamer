@@ -20,6 +20,8 @@
 #define IDC_PICK_VOLUME     312
 #define IDC_PICK_SETTINGS   313
 #define IDC_PICK_MAX_RATE   314
+#define IDC_PICK_ADAPTER    315
+#define IDC_PICK_KEYS       316
 
 #define IDD_DRIVER_WIZARD   401
 #define IDC_DRV_TITLE       402
@@ -28,5 +30,6 @@
 #define IDC_DRV_MANAGER     405
 #define IDC_DRV_INSTANCE    406
 #define IDC_DRV_REFRESH     407
+#define IDC_DRV_RESTORE     408
 
 #endif

@@ -10,6 +10,7 @@
 #include <string.h>
 
 #include "btstack_config.h"
+#include "driver_wizard.h"
 
 #include "btstack_debug.h"
 #include "btstack_event.h"
@@ -268,6 +269,8 @@ int main(int argc, const char *argv[]) {
         set_dpi_fn fn = (set_dpi_fn)(void *)GetProcAddress(u32, "SetProcessDpiAwarenessContext");
         if (fn) fn((HANDLE)(intptr_t)-4); // DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2
     }
+    if (argc >= 2 && !strcmp(argv[1], "--restore-windows"))
+        return argc == 3 ? driver_restore(argv[2]) : 1;
     setvbuf(stdout, NULL, _IONBF, 0);
     SetConsoleOutputCP(CP_UTF8);
     timeBeginPeriod(1);   // 1 ms timer resolution for smooth packet pacing

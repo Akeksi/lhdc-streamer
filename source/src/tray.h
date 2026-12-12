@@ -9,7 +9,7 @@
 #define TRAY_MAX_FOUND 10
 #define TRAY_MAX_KNOWN 8
 #define TRAY_MAX_INCOMING 8
-#define TRAY_MAX_RADIOS 6
+#define TRAY_MAX_RADIOS 8
 
 typedef struct {
     bool connected;          // buds connected (A2DP signalling)

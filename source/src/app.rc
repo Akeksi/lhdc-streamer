@@ -14,9 +14,10 @@ CAPTION "LHDC Streamer"
 FONT 10, "Segoe UI"
 BEGIN
     LTEXT           "", IDC_PICK_STATUS, 11, 9, 344, 12, SS_NOPREFIX
-    LTEXT           "", IDC_PICK_DETAILS, 11, 23, 344, 21, SS_NOPREFIX
-    GROUPBOX        "Headphones", -1, 7, 45, 352, 109
-    LISTBOX         IDC_PICK_LIST, 14, 57, 338, 58,
+    LTEXT           "", IDC_PICK_DETAILS, 11, 22, 344, 11, SS_NOPREFIX | SS_ENDELLIPSIS
+    LTEXT           "", IDC_PICK_ADAPTER, 11, 34, 344, 11, SS_NOPREFIX | SS_ENDELLIPSIS
+    GROUPBOX        "Headphones", -1, 7, 48, 352, 106
+    LISTBOX         IDC_PICK_LIST, 14, 60, 338, 55,
                     LBS_NOTIFY | LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_TABSTOP
     LTEXT           "", IDC_PICK_HINT, 14, 118, 338, 10, SS_NOPREFIX
     PUSHBUTTON      "Se&arch", IDC_PICK_SEARCH, 14, 132, 76, 15
@@ -28,9 +29,10 @@ BEGIN
     LTEXT           "&Noise control", -1, 162, 171, 66, 11
     COMBOBOX        IDC_PICK_ANC, 233, 168, 119, 96, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
     LTEXT           "", IDC_PICK_MAX_RATE, 14, 189, 135, 11, SS_NOPREFIX
-    CONTROL         "&Hi-res codec", IDC_PICK_HIRES, "Button", BS_CHECKBOX | WS_TABSTOP, 162, 186, 83, 14
-    CONTROL         "&Game mode", IDC_PICK_GAME, "Button", BS_CHECKBOX | WS_TABSTOP, 254, 186, 98, 14
-    PUSHBUTTON      "&Volume mixer", IDC_PICK_VOLUME, 7, 211, 115, 16
+    CONTROL         "&Hi-res codec", IDC_PICK_HIRES, "Button", BS_CHECKBOX | BS_PUSHLIKE | WS_TABSTOP, 162, 186, 83, 14
+    CONTROL         "&Game mode", IDC_PICK_GAME, "Button", BS_CHECKBOX | BS_PUSHLIKE | WS_TABSTOP, 254, 186, 98, 14
+    PUSHBUTTON      "&Volume mixer", IDC_PICK_VOLUME, 7, 211, 98, 16
+    CONTROL         "Volume &keys", IDC_PICK_KEYS, "Button", BS_CHECKBOX | BS_PUSHLIKE | WS_TABSTOP, 111, 211, 99, 16
     PUSHBUTTON      "Se&ttings...", IDC_PICK_SETTINGS, 216, 211, 68, 16
     PUSHBUTTON      "Close", IDCANCEL, 291, 211, 68, 16
 END
@@ -47,13 +49,14 @@ BEGIN
     EDITTEXT        IDC_DRV_INSTANCE, 11, 103, 344, 14, ES_READONLY | ES_AUTOHSCROLL | WS_TABSTOP
     LTEXT           "", IDC_DRV_NOTE, 11, 125, 344, 49, SS_NOPREFIX
     PUSHBUTTON      "Open &Device Manager", IDC_DRV_MANAGER, 11, 176, 115, 18
+    PUSHBUTTON      "&Restore to Windows", IDC_DRV_RESTORE, 132, 176, 98, 18
     PUSHBUTTON      "Re&fresh", IDC_DRV_REFRESH, 237, 176, 55, 18
     PUSHBUTTON      "Close", IDCANCEL, 300, 176, 55, 18
 END
 
 VS_VERSION_INFO VERSIONINFO
- FILEVERSION 0,9,1,0
- PRODUCTVERSION 0,9,1,0
+ FILEVERSION 0,9,2,0
+ PRODUCTVERSION 0,9,2,0
  FILEFLAGSMASK 0x3fL
  FILEFLAGS 0x0L
  FILEOS VOS_NT_WINDOWS32
@@ -66,11 +69,11 @@ BEGIN
         BEGIN
             VALUE "CompanyName",      "LHDC Streamer"
             VALUE "FileDescription",  "LHDC Streamer"
-            VALUE "FileVersion",      "0.9.1.0"
+            VALUE "FileVersion",      "0.9.2.0"
             VALUE "InternalName",     "lhdc_streamer"
             VALUE "OriginalFilename", "lhdc_streamer.exe"
             VALUE "ProductName",      "LHDC Streamer"
-            VALUE "ProductVersion",   "0.9.1"
+            VALUE "ProductVersion",   "0.9.2"
         END
     END
     BLOCK "VarFileInfo"
