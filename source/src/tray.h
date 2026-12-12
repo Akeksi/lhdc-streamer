@@ -58,6 +58,9 @@ void tray_update(const tray_status_t *s);
 
 // Open the modeless headphone picker without taking focus.
 void tray_show_headphones(void);
+
+// Schedule a one-shot controller progress check independent of the Bluetooth thread.
+void tray_check_startup_after(unsigned milliseconds);
 bool tray_panel_position(POINT *position);
 void tray_restore_panel(POINT position);
 

@@ -584,8 +584,9 @@ static bool may_be_mediatek(const usb_radio_t *r) {
     }
 }
 
-bool usb_radio_prepare(const usb_radio_t *r, uint16_t *realtek_chip) {
+bool usb_radio_prepare(usb_radio_t *r, uint16_t *realtek_chip) {
     *realtek_chip = 0;
+    r->mtk_chip = 0;
     radio_handle_t h;
     if (!r->winusb || r->vid == 0x0a12) return true;     // CSR needs nothing
     if (r->vid == 0x8087) return open_intel(r, false);
@@ -597,6 +598,7 @@ bool usb_radio_prepare(const usb_radio_t *r, uint16_t *realtek_chip) {
     uint32_t chip, version, flavor;
     if (may_be_mediatek(r) && mtk_identify(&u, &chip, &version, &flavor)) {
         char repo[128];
+        r->mtk_chip = (uint16_t)chip;
         mtk_fw_path(repo, sizeof(repo), chip, version, flavor);
         size_t len = 0;
         uint8_t *fw = mediatek_firmware(repo, true, &len);

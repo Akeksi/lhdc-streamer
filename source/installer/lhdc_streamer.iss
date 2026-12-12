@@ -1,6 +1,6 @@
 ; Inno Setup script for LHDC Streamer
 #define MyAppName      "LHDC Streamer"
-#define MyAppVersion   "0.9.3"
+#define MyAppVersion   "0.9.4"
 #define MyAppPublisher "LHDC Streamer"
 #define MyAppURL       "https://github.com/Akeksi/lhdc-streamer"
 #define MyAppExeName   "lhdc_streamer.exe"

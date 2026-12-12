@@ -10,6 +10,7 @@
 
 typedef struct {
     uint16_t vid, pid;
+    uint16_t mtk_chip;      // confirmed by the chip ID register during preparation
     bool     winusb;        // on the WinUSB driver: this program can use it
     bool     composite;     // one function of a combined device (typical for built-in cards)
     char     name[96];
@@ -30,7 +31,7 @@ void usb_radio_print(const usb_radio_t *list, int n, int chosen);
 
 // Load whatever the adapter needs before BTstack opens it. realtek_chip receives a chip id
 // override for BTstack's Realtek loader (0 = none). Returns false if Intel firmware is not operational.
-bool usb_radio_prepare(const usb_radio_t *r, uint16_t *realtek_chip);
+bool usb_radio_prepare(usb_radio_t *r, uint16_t *realtek_chip);
 
 // Read Intel controller version and firmware state through WinUSB.
 bool usb_radio_probe_intel(const usb_radio_t *r);

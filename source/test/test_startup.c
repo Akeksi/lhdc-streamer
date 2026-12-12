@@ -82,11 +82,41 @@ int main(void) {
     assert(opt_restore_panel && panel_position.x == -51 && panel_position.y == 87);
     radio_used = 0;
     hci_ready = 0;
+    radios[0].mtk_chip = 0x7925;
+    hci_started_at = GetTickCount() - MT7925_CHECK_MS;
+    last_hci_progress = (LONG)hci_started_at;
+    assert(!fast_startup_check_enabled());
+    tray_command("startup-check");
+    assert(attempts == 0 && !startup_timed_out);
     tray_command("startup-timeout");
     assert(attempts == 0);
     opt_startup_retry = false;
     startup_timed_out = 0;
-    tray_command("startup-timeout");
+    radios[0].mtk_chip = 0;
+    assert(!fast_startup_check_enabled());
+    tray_command("startup-check");
+    radios[0].mtk_chip = 0x7925;
+    opt_tray = false;
+    assert(!fast_startup_check_enabled());
+    opt_tray = true;
+    assert(fast_startup_check_enabled());
+    last_hci_progress = (LONG)GetTickCount();
+    tray_command("startup-check");
+    assert(!startup_timed_out && attempts == 0);
+    hci_ready = 1;
+    last_hci_progress = (LONG)hci_started_at;
+    tray_command("startup-check");
+    assert(!startup_timed_out && attempts == 0);
+    hci_ready = 0;
+    on_command = tray_command;
+    hci_started_at = GetTickCount();
+    last_hci_progress = (LONG)hci_started_at;
+    tray_check_startup_after(MT7925_CHECK_MS);
+    while (!attempts && GetTickCount() - hci_started_at < 5000) {
+        MsgWaitForMultipleObjects(0, NULL, FALSE, 100, QS_ALLINPUT);
+        drain_messages();
+    }
+    assert(attempts == 1 && GetTickCount() - hci_started_at >= MT7925_IDLE_MS);
     tray_command("startup-timeout");
     assert(attempts == 1 && strstr(launched, "--startup-retry") && strstr(launched, "2c7c:7009"));
     restart_self(true);
@@ -95,7 +125,7 @@ int main(void) {
     DestroyWindow(headphone_window);
     restart_self(true);
     assert(!strstr(launched, "--restore-panel"));
-    puts("PASS: restore panel, cancel timer, timeout, retry cap, switch args and closed panel");
+    puts("PASS: restore panel, cancel timer, timeout, MT7925 fast retry, retry cap, switch args and closed panel");
 
     free(restart_args);
     DestroyWindow(hwnd);

@@ -18,6 +18,7 @@
 #define WM_BALLOON    (WM_APP + 3)
 #define WM_HEADPHONES (WM_APP + 4)
 #define WM_RESTORE_PANEL (WM_APP + 5)
+#define WM_ARM_STARTUP_CHECK (WM_APP + 6)
 #define TRAY_ID       1
 #define LOW_BATTERY   15
 
@@ -835,7 +836,15 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                     break;
             }
             return 0;
+        case WM_ARM_STARTUP_CHECK:
+            SetTimer(h, 2, (UINT)wp, NULL);
+            return 0;
         case WM_TIMER:
+            if (wp == 2) {
+                KillTimer(h, 2);
+                if (on_command) on_command("startup-check");
+                return 0;
+            }
             if (wp == 1 && startup_timer_armed) {
                 KillTimer(h, 1);
                 startup_timer_armed = false;
@@ -1081,6 +1090,10 @@ void tray_update(const tray_status_t *s) {
 
 void tray_restore_panel(POINT position) {
     if (hwnd) PostMessage(hwnd, WM_RESTORE_PANEL, (WPARAM)position.x, position.y);
+}
+
+void tray_check_startup_after(unsigned milliseconds) {
+    if (hwnd) PostMessage(hwnd, WM_ARM_STARTUP_CHECK, milliseconds, 0);
 }
 
 void tray_show_headphones(void) {

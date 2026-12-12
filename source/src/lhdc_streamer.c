@@ -47,7 +47,7 @@
 #include "btstack_stdin.h"
 #include "classic/rfcomm.h"
 
-#define APP_VERSION        "0.9.3"
+#define APP_VERSION        "0.9.4"
 #define DEVICE_FILE        "lhdc_device.txt"
 #define TICK_MS            5
 #define CLIMB_INITIAL_MS   10000
@@ -127,6 +127,10 @@ static bool     shutting_down;
 static bool     awaiting_hci, opt_startup_retry, opt_restore_panel;
 static POINT    panel_position;
 static volatile LONG startup_timed_out, restart_pending, exit_requested;
+static DWORD hci_started_at;
+static volatile LONG last_hci_progress;
+#define MT7925_CHECK_MS 3000u
+#define MT7925_IDLE_MS  2000u
 static bool     adapter_start_failed;
 static btstack_packet_callback_registration_t hci_event_cb;
 
@@ -1344,6 +1348,7 @@ static void hci_handler(uint8_t packet_type, uint16_t channel, uint8_t *packet, 
         case BTSTACK_EVENT_STATE:
             if (btstack_event_state_get_state(packet) != HCI_STATE_WORKING) break;
             InterlockedExchange(&hci_ready, 1);
+            printf("Controller ready in %lu ms after preparation.\n", GetTickCount() - hci_started_at);
             if (opt_addr[0]) {
                 if (!sscanf_bd_addr(opt_addr, target_addr)) {
                     printf("Invalid address \"%s\"\n", opt_addr);
@@ -1402,6 +1407,8 @@ static void hci_handler(uint8_t packet_type, uint16_t channel, uint8_t *packet, 
         }
 
         case HCI_EVENT_COMMAND_COMPLETE:
+            if (!InterlockedCompareExchange(&hci_ready, 0, 0))
+                InterlockedExchange(&last_hci_progress, (LONG)GetTickCount());
             if (inquiry_mode_pending && hci_event_command_complete_get_command_opcode(packet) == 0x0c45) {
                 inquiry_mode_pending = false;
                 if ((state == APP_SCANNING || menu_scan) &&
@@ -1783,12 +1790,25 @@ static void tray_cmd_on_main(void *ctx) {
     free(t);
 }
 
+static bool fast_startup_check_enabled(void) {
+    return opt_tray && !opt_startup_retry && radio_used >= 0 && radios[radio_used].mtk_chip == 0x7925;
+}
+
 static void tray_command(const char *cmd) {
+    if (!strcmp(cmd, "startup-check")) {
+        // Leave the normal 15-second deadline intact if initialization is progressing.
+        DWORD last = (DWORD)InterlockedCompareExchange(&last_hci_progress, 0, 0);
+        if (!fast_startup_check_enabled() || GetTickCount() - last < MT7925_IDLE_MS) return;
+        cmd = "startup-timeout";
+    }
     if (!strcmp(cmd, "startup-timeout")) {
         if (InterlockedCompareExchange(&hci_ready, 0, 0) ||
             InterlockedCompareExchange(&exit_requested, 0, 0) ||
             InterlockedExchange(&startup_timed_out, 1)) return;
-        printf("No HCI ready event after 15 seconds (retry=%d).\n", opt_startup_retry);
+        DWORD now = GetTickCount();
+        printf("No HCI ready event after %lu ms (idle %lu ms, retry=%d).\n",
+               now - hci_started_at, now - (DWORD)InterlockedCompareExchange(&last_hci_progress, 0, 0),
+               opt_startup_retry);
         // A fresh process releases the old WinUSB handle even if HCI is stuck.
         // Never loop or interrupt a console debugging session.
         if (!opt_tray || opt_startup_retry || radio_used < 0 || !request_restart(false, true)) return;
@@ -2290,6 +2310,11 @@ int btstack_main(int argc, const char *argv[]) {
     printf("Adapter preparation %s in %lu ms.\n", adapter_start_failed ? "failed" : "finished", GetTickCount() - prepare_start);
     awaiting_hci = !adapter_start_failed;
     status_handler(NULL);   // populate adapters & "Starting..." immediately before HCI_POWER_ON
-    if (!adapter_start_failed) hci_power_control(HCI_POWER_ON);
+    if (!adapter_start_failed) {
+        hci_started_at = GetTickCount();
+        InterlockedExchange(&last_hci_progress, (LONG)hci_started_at);
+        if (fast_startup_check_enabled()) tray_check_startup_after(MT7925_CHECK_MS);
+        hci_power_control(HCI_POWER_ON);
+    }
     return 0;
 }

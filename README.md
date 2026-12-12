@@ -6,7 +6,7 @@
 Windows apps ──► playback device ──(WASAPI loopback)──► lhdc_streamer ──► LHDC v5 encoder ──► BTstack ──► USB dongle ──► earbuds
 ```
 
-Source version **v0.9.3**. Source and releases: https://github.com/Akeksi/lhdc-streamer. Free for personal, non-commercial use only (due to BTstack); independent project not affiliated with Savitech (LHDC), OnePlus, OPPO, MediaTek, Realtek, or Intel. Tested against OnePlus Buds Pro 2: streams LHDC v5 at 48 kHz / 24-bit / 500–1000 kbps with battery readout, noise control, dark-theme native GUI, and built-in WinUSB driver setup/restore wizard.
+Source version **v0.9.4**. Source and releases: https://github.com/Akeksi/lhdc-streamer. Free for personal, non-commercial use only (due to BTstack); independent project not affiliated with Savitech (LHDC), OnePlus, OPPO, MediaTek, Realtek, or Intel. Tested against OnePlus Buds Pro 2: streams LHDC v5 at 48 kHz / 24-bit / 500–1000 kbps with battery readout, noise control, dark-theme native GUI, and built-in WinUSB driver setup/restore wizard.
 
 ## What you need
 
@@ -60,7 +60,7 @@ Run **Start in background.bat** or use the tray icon while the streamer is runni
 
 In tray mode the streamer also checks for a newer release once, a minute after it starts, and only says something when there is one. It never installs anything; it opens the release page.
 
-The tray also pops up a notification when the buds connect or disconnect, and when a bud drops to 15% battery. Only one copy runs at a time. Tray mode writes run_log.txt and keeps the previous session in run_log.previous.txt. After firmware preparation, the streamer allows 15 seconds for the selected controller to respond and retries startup once in tray mode. If it still fails, select the same adapter again under **Settings → Bluetooth adapter** to retry. Switching adapters restarts the streamer and reopens the main window if it was open.
+The tray also pops up a notification when the buds connect or disconnect, and when a bud drops to 15% battery. Only one copy runs at a time. Tray mode writes run_log.txt and keeps the previous session in run_log.previous.txt. Tray mode retries controller startup once after 15 seconds. On the MediaTek MT7925, it checks 3 seconds after firmware preparation and retries early if no command has completed in the last 2 seconds. The second attempt gets the full 15 seconds. If it still fails, select the same adapter again under **Settings → Bluetooth adapter** to retry. Switching adapters restarts the streamer and reopens the main window if it was open.
 
 ### Options
 
