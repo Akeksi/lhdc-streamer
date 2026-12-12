@@ -1,4 +1,4 @@
-# LHDC Streamer 0.9.2 private test
+# LHDC Streamer 0.9.3 private test
 
 Use Windows, LHDC v5 earbuds, and a spare compatible USB Bluetooth dongle. The
 streamer uses the spare dongle directly through WinUSB. Keep your regular

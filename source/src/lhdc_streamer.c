@@ -47,7 +47,7 @@
 #include "btstack_stdin.h"
 #include "classic/rfcomm.h"
 
-#define APP_VERSION        "0.9.2"
+#define APP_VERSION        "0.9.3"
 #define DEVICE_FILE        "lhdc_device.txt"
 #define TICK_MS            5
 #define CLIMB_INITIAL_MS   10000
@@ -124,7 +124,9 @@ static btstack_timer_source_t incoming_timer;
 static int      failed_reconnects;
 static volatile LONG hci_ready;
 static bool     shutting_down;
-static DWORD    hci_start_tick;
+static bool     awaiting_hci, opt_startup_retry, opt_restore_panel;
+static POINT    panel_position;
+static volatile LONG startup_timed_out, restart_pending, exit_requested;
 static bool     adapter_start_failed;
 static btstack_packet_callback_registration_t hci_event_cb;
 
@@ -207,10 +209,12 @@ void lhdc_request_shutdown(void);                  // main.c
 void lhdc_arm_shutdown_watchdog(void);             // main.c
 
 // Pick the Bluetooth adapter, load what it needs, and tell the transport which one to open.
+static void status_handler(btstack_timer_source_t *ts);
 static bool setup_radio(void) {
     nradios = usb_radio_list(radios, MAX_RADIOS);
     radio_used = usb_radio_pick(radios, nradios, opt_dongle[0] ? opt_dongle : prefs()->dongle);
     usb_radio_print(radios, nradios, radio_used);
+    status_handler(NULL);
     if (radio_used < 0) {
         printf("No Bluetooth adapter is on the WinUSB driver (see README: Setup). Trying the generic way.\n");
         return true;
@@ -242,12 +246,12 @@ static char *append_quoted_arg(char *out, const char *arg) {
 }
 
 // Start a replacement that waits for this process to release the radio and mutex.
-static bool restart_self(bool switch_adapter) {
+static bool restart_process(bool switch_adapter, bool startup_retry) {
     char exe[MAX_PATH];
     DWORD exe_len = GetModuleFileNameA(NULL, exe, sizeof(exe));
     if (!exe_len || exe_len >= sizeof(exe)) return false;
 
-    size_t capacity = 2 * exe_len + 64;
+    size_t capacity = 2 * exe_len + 160;
     for (int i = 1; i < launch_argc; i++) capacity += 2 * strlen(launch_argv[i]) + 3;
     char *cmd = malloc(capacity);
     if (!cmd) return false;
@@ -261,8 +265,11 @@ static bool restart_self(bool switch_adapter) {
         *out++ = ' ';
         out = append_quoted_arg(out, launch_argv[i]);
     }
-    snprintf(out, capacity - (size_t)(out - cmd), "%s --wait-pid %lu",
-             opt_tray ? "" : " --tray", GetCurrentProcessId());
+    POINT pos;
+    if (tray_panel_position(&pos))
+        out += snprintf(out, capacity - (size_t)(out - cmd), " --restore-panel %ld %ld", pos.x, pos.y);
+    snprintf(out, capacity - (size_t)(out - cmd), "%s%s --wait-pid %lu",
+             opt_tray ? "" : " --tray", startup_retry ? " --startup-retry" : "", GetCurrentProcessId());
 
     STARTUPINFOA si = {0};
     si.cb = sizeof(si);
@@ -273,6 +280,17 @@ static bool restart_self(bool switch_adapter) {
     CloseHandle(pi.hThread);
     CloseHandle(pi.hProcess);
     return true;
+}
+
+static bool request_restart(bool switch_adapter, bool startup_retry) {
+    if (InterlockedCompareExchange(&restart_pending, 1, 0)) return false;
+    if (restart_process(switch_adapter, startup_retry)) return true;
+    InterlockedExchange(&restart_pending, 0);
+    return false;
+}
+
+static bool restart_self(bool switch_adapter) {
+    return request_restart(switch_adapter, false);
 }
 
 static int quality_for_kbps(int k) {
@@ -300,7 +318,6 @@ static void stop_streaming(void) {
 }
 
 static void schedule_reconnect(void);
-static void status_handler(btstack_timer_source_t *ts);
 void lhdc_quit(void);
 
 static void start_connect(void) {
@@ -1536,6 +1553,16 @@ static int parse_args(int argc, const char *argv[]) {
             kind = RESTART_DONGLE;
             i++;
         }
+        else if (!strcmp(a, "--restore-panel") && i + 2 < argc) {
+            panel_position.x = strtol(argv[++i], NULL, 10);
+            panel_position.y = strtol(argv[++i], NULL, 10);
+            opt_restore_panel = true;
+            kind = RESTART_SKIP;
+        }
+        else if (!strcmp(a, "--startup-retry")) {
+            opt_startup_retry = true;
+            kind = RESTART_SKIP;
+        }
         else if (!strcmp(a, "--wait-pid") && v) {
             opt_wait_pid = (DWORD)strtoul(v, NULL, 10);
             kind = RESTART_SKIP;
@@ -1622,6 +1649,7 @@ static int fixed_kbps(void) {
 
 void lhdc_quit(void) {
     if (shutting_down) return;
+    InterlockedExchange(&exit_requested, 1);
     shutting_down = true;
     stop_streaming();
     btstack_run_loop_remove_timer(&status_timer);
@@ -1756,6 +1784,16 @@ static void tray_cmd_on_main(void *ctx) {
 }
 
 static void tray_command(const char *cmd) {
+    if (!strcmp(cmd, "startup-timeout")) {
+        if (InterlockedCompareExchange(&hci_ready, 0, 0) ||
+            InterlockedCompareExchange(&exit_requested, 0, 0) ||
+            InterlockedExchange(&startup_timed_out, 1)) return;
+        printf("No HCI ready event after 15 seconds (retry=%d).\n", opt_startup_retry);
+        // A fresh process releases the old WinUSB handle even if HCI is stuck.
+        // Never loop or interrupt a console debugging session.
+        if (!opt_tray || opt_startup_retry || radio_used < 0 || !request_restart(false, true)) return;
+        cmd = "quit";
+    }
     if (!InterlockedCompareExchange(&hci_ready, 0, 0)) {
         // Adapter preparation can block the main thread. Start the replacement
         // before asking the current process to shut down.
@@ -1769,7 +1807,10 @@ static void tray_command(const char *cmd) {
             cmd = "quit";
         }
     }
-    if (!strcmp(cmd, "quit")) lhdc_arm_shutdown_watchdog();
+    if (!strcmp(cmd, "quit")) {
+        InterlockedExchange(&exit_requested, 1);
+        lhdc_arm_shutdown_watchdog();
+    }
     tray_cmd_t *t = (tray_cmd_t *)calloc(1, sizeof(*t));
     if (!t) return;
     snprintf(t->cmd, sizeof(t->cmd), "%s", cmd);
@@ -1816,10 +1857,16 @@ static void status_handler(btstack_timer_source_t *ts) {
     if (!st.adapter_ready) {
         if (adapter_start_failed)
             snprintf(st.status, sizeof(st.status), "Intel firmware unavailable (see log or switch dongle)");
-        else if (hci_start_tick && GetTickCount() - hci_start_tick > 5000)
-            snprintf(st.status, sizeof(st.status), "Adapter not responding (reset or switch dongle)");
-        else
-            snprintf(st.status, sizeof(st.status), "Starting Bluetooth adapter...");
+        else if (!awaiting_hci)
+            snprintf(st.status, sizeof(st.status), "Preparing Bluetooth adapter and firmware...");
+        else if (InterlockedCompareExchange(&startup_timed_out, 0, 0)) {
+            st.adapter_timeout = true;
+            snprintf(st.status, sizeof(st.status), "Adapter not responding. Select it again to retry.");
+        } else {
+            st.waiting_for_radio = true;
+            snprintf(st.status, sizeof(st.status), "%s Bluetooth adapter...",
+                     opt_startup_retry ? "Retrying" : "Starting");
+        }
     } else if (state == APP_STREAMING) {
         snprintf(st.status, sizeof(st.status), "Streaming to %s", dev_label);
     } else if (state == APP_CONNECTED) {
@@ -1931,6 +1978,7 @@ static void update_timer_handler(btstack_timer_source_t *ts) {
 
 static void start_tray(void) {
     tray_start(tray_command);
+    if (opt_restore_panel) tray_restore_panel(panel_position);
     if (!opt_no_splash && !opt_wait_pid) tray_show_splash();
     btstack_run_loop_set_timer_handler(&update_timer, update_timer_handler);
     btstack_run_loop_set_timer(&update_timer, 60000);
@@ -1971,7 +2019,10 @@ static void remote_cmd_on_main(void *ctx) {
 
 static void dispatch_remote_command(HANDLE pipe, const char *cmd) {
     bool quitting = !strcmp(cmd, "quit");
-    if (quitting) lhdc_arm_shutdown_watchdog();
+    if (quitting) {
+        InterlockedExchange(&exit_requested, 1);
+        lhdc_arm_shutdown_watchdog();
+    }
 
     const char *reply = "Could not queue the command.";
     remote_cmd_t *rc = NULL;
@@ -2139,6 +2190,7 @@ int btstack_main(int argc, const char *argv[]) {
             FreeConsole();
         }
         // Open the log only now: FreeConsole() also closes handles that were opened before it.
+        MoveFileExA("run_log.txt", "run_log.previous.txt", MOVEFILE_REPLACE_EXISTING);
         if (freopen("run_log.txt", "w", stdout)) setvbuf(stdout, NULL, _IONBF, 0);
         _dup2(_fileno(stdout), 2);
     }
@@ -2232,9 +2284,11 @@ int btstack_main(int argc, const char *argv[]) {
 
     start_volume_poll();
     start_tray();
-    printf("Starting Bluetooth on the USB dongle...\n");
+    printf("Starting Bluetooth on the USB dongle%s...\n", opt_startup_retry ? " (one-time retry)" : "");
+    DWORD prepare_start = GetTickCount();
     adapter_start_failed = !setup_radio();
-    hci_start_tick = GetTickCount();
+    printf("Adapter preparation %s in %lu ms.\n", adapter_start_failed ? "failed" : "finished", GetTickCount() - prepare_start);
+    awaiting_hci = !adapter_start_failed;
     status_handler(NULL);   // populate adapters & "Starting..." immediately before HCI_POWER_ON
     if (!adapter_start_failed) hci_power_control(HCI_POWER_ON);
     return 0;

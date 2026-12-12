@@ -1,6 +1,6 @@
 ; Inno Setup script for LHDC Streamer
 #define MyAppName      "LHDC Streamer"
-#define MyAppVersion   "0.9.2"
+#define MyAppVersion   "0.9.3"
 #define MyAppPublisher "LHDC Streamer"
 #define MyAppURL       "https://github.com/Akeksi/lhdc-streamer"
 #define MyAppExeName   "lhdc_streamer.exe"
@@ -70,7 +70,7 @@ Filename: "{app}\{#MyAppExeName}"; Parameters: "--tray"; WorkingDir: "{app}"; De
 
 [Code]
 var
-  DesktopBox, StartupBox: TNewCheckBox;
+  DesktopBox, StartupBox, LaunchBox: TNewCheckBox;
 
 function TaskBox(Caption: String; Offset: Integer): TNewCheckBox;
 begin
@@ -82,6 +82,11 @@ begin
     WizardForm.TasksList.Width - ScaleX(20), ScaleY(26));
 end;
 
+procedure LaunchChanged(Sender: TObject);
+begin
+  WizardForm.RunList.Checked[0] := LaunchBox.Checked;
+end;
+
 procedure InitializeWizard;
 begin
   { Native controls avoid clipped checklist glyphs at high DPI. Keep Inno's
@@ -89,6 +94,10 @@ begin
   DesktopBox := TaskBox('Create a &Desktop shortcut', 8);
   StartupBox := TaskBox('Start {#MyAppName} automatically with &Windows', 44);
   WizardForm.TasksList.Visible := False;
+  LaunchBox := TNewCheckBox.Create(WizardForm);
+  LaunchBox.Parent := WizardForm.FinishedPage;
+  LaunchBox.Caption := 'Launch {#MyAppName}';
+  LaunchBox.Visible := False;
 end;
 
 procedure CurPageChanged(CurPageID: Integer);
@@ -96,6 +105,14 @@ begin
   if CurPageID = wpSelectTasks then begin
     DesktopBox.Checked := WizardIsTaskSelected('desktopicon');
     StartupBox.Checked := WizardIsTaskSelected('autostart');
+  end else if (CurPageID = wpFinished) and WizardForm.RunList.Visible then begin
+    { Keep Inno's postinstall execution and original-user handling. }
+    LaunchBox.SetBounds(WizardForm.RunList.Left + ScaleX(10), WizardForm.RunList.Top,
+      WizardForm.RunList.Width - ScaleX(20), ScaleY(26));
+    LaunchBox.Checked := WizardForm.RunList.Checked[0];
+    LaunchBox.OnClick := @LaunchChanged;
+    WizardForm.RunList.Visible := False;
+    LaunchBox.Visible := True;
   end;
 end;
 
@@ -108,5 +125,6 @@ begin
     if DesktopBox.Checked then Choices := 'desktopicon' else Choices := '!desktopicon';
     if StartupBox.Checked then Choices := Choices + ',autostart' else Choices := Choices + ',!autostart';
     WizardSelectTasks(Choices);
+
   end;
 end;

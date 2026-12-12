@@ -3,7 +3,7 @@ setlocal
 rem Builds lhdc_streamer.exe, a clean portable ZIP, and the Windows Setup installer in ..\dist\
 cd /d "%~dp0"
 
-set VERSION=0.9.2
+set VERSION=0.9.3
 set DIST=..\dist
 set "BUILD=..\build\release"
 

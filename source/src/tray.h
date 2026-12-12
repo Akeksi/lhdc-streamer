@@ -15,6 +15,8 @@ typedef struct {
     bool connected;          // buds connected (A2DP signalling)
     bool streaming;
     bool adapter_ready;
+    bool waiting_for_radio;  // firmware preparation finished, awaiting HCI
+    bool adapter_timeout;
     char status[96];         // human-readable live status (e.g. "Connecting...", "Adapter not responding...")
     char codec[96];          // e.g. "LHDC v5 · 48 kHz · 24-bit · 500 kbps"
     int  batt[3];            // left, right, case; -1 unknown
@@ -56,6 +58,8 @@ void tray_update(const tray_status_t *s);
 
 // Open the modeless headphone picker without taking focus.
 void tray_show_headphones(void);
+bool tray_panel_position(POINT *position);
+void tray_restore_panel(POINT position);
 
 // Show a balloon notification.
 void tray_notify(const char *title, const char *text);

@@ -17,6 +17,7 @@
 #define WM_REFRESH    (WM_APP + 2)
 #define WM_BALLOON    (WM_APP + 3)
 #define WM_HEADPHONES (WM_APP + 4)
+#define WM_RESTORE_PANEL (WM_APP + 5)
 #define TRAY_ID       1
 #define LOW_BATTERY   15
 
@@ -330,6 +331,16 @@ typedef struct {
 } headphone_row_t;
 
 static HWND headphone_window;
+static PVOID volatile visible_panel;
+
+bool tray_panel_position(POINT *position) {
+    HWND panel = InterlockedCompareExchangePointer(&visible_panel, NULL, NULL);
+    RECT bounds;
+    if (!panel || !GetWindowRect(panel, &bounds)) return false;
+    position->x = bounds.left;
+    position->y = bounds.top;
+    return true;
+}
 static headphone_row_t headphone_rows[TRAY_MAX_INCOMING + TRAY_MAX_KNOWN + TRAY_MAX_FOUND];
 static int headphone_count;
 
@@ -561,7 +572,7 @@ static INT_PTR CALLBACK headphone_proc(HWND dialog, UINT msg, WPARAM wp, LPARAM 
                 EnterCriticalSection(&lock);
                 bool streaming = cur.streaming;
                 bool connected = cur.connected;
-                bool stuck = !cur.adapter_ready && strstr(cur.status, "not responding") != NULL;
+                bool stuck = cur.adapter_timeout;
                 LeaveCriticalSection(&lock);
                 SetTextColor(hdc, streaming ? RGB(45, 245, 165)
                                 : connected ? RGB(72, 232, 255)
@@ -644,6 +655,7 @@ static INT_PTR CALLBACK headphone_proc(HWND dialog, UINT msg, WPARAM wp, LPARAM 
             DestroyWindow(dialog);
             return TRUE;
         case WM_DESTROY:
+            InterlockedExchangePointer(&visible_panel, NULL);
             headphone_window = NULL;
             headphone_count = 0;
             if (dlg_bg_brush)   { DeleteObject(dlg_bg_brush);   dlg_bg_brush = NULL; }
@@ -659,6 +671,7 @@ static void open_headphones(bool activate) {
         headphone_window = CreateDialogParamW(GetModuleHandleW(NULL), MAKEINTRESOURCEW(IDD_HEADPHONES),
                                                hwnd, headphone_proc, 0);
         if (!headphone_window) return;
+        InterlockedExchangePointer(&visible_panel, headphone_window);
         ShowWindow(headphone_window, activate ? SW_SHOW : SW_SHOWNOACTIVATE);
     }
     if (activate) SetForegroundWindow(headphone_window);
@@ -673,7 +686,7 @@ static void add_item(HMENU m, UINT id, const char *text, bool checked, bool enab
 }
 
 static bool             menu_open;
-static DWORD            starting_since;
+static bool             startup_timer_armed;
 
 static void show_menu(HWND owner, const POINT *anchor) {
     if (menu_open) return;
@@ -695,7 +708,7 @@ static void show_menu(HWND owner, const POINT *anchor) {
     for (int i = 0; i < s.nradios && i < TRAY_MAX_RADIOS; i++) {
         snprintf(line, sizeof(line), "%s%s  [%s]%s", s.radios[i].name, s.radios[i].builtin ? " (built-in)" : "",
                  s.radios[i].id, s.radios[i].usable ? "" : "  - used by Windows");
-        add_item(ra, ID_RADIO_BASE + i, line, s.radios[i].current, s.radios[i].usable && !s.radios[i].current);
+        add_item(ra, ID_RADIO_BASE + i, line, s.radios[i].current, s.radios[i].usable && (!s.radios[i].current || s.adapter_timeout));
     }
     if (!s.nradios) add_item(ra, 0, "None found", false, false);
     AppendMenuW(ra, MF_SEPARATOR, 0, NULL);
@@ -823,32 +836,47 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             }
             return 0;
         case WM_TIMER:
-            if (wp == 1) {
-                bool stale_start = false;
+            if (wp == 1 && startup_timer_armed) {
+                KillTimer(h, 1);
+                startup_timer_armed = false;
                 EnterCriticalSection(&lock);
-                if (!cur.connected && !strcmp(cur.status, "Starting Bluetooth adapter...")) {
-                    if (!starting_since) starting_since = GetTickCount();
-                    else if (GetTickCount() - starting_since > 5000) {
-                        snprintf(cur.status, sizeof(cur.status), "Adapter not responding (reset or switch dongle)");
-                        stale_start = true;
-                    }
-                } else {
-                    starting_since = 0;
+                bool pending = cur.waiting_for_radio;
+                if (pending) {
+                    cur.waiting_for_radio = false;
+                    cur.adapter_timeout = true;
+                    snprintf(cur.status, sizeof(cur.status), "Adapter not responding. Select it again to retry.");
                 }
                 LeaveCriticalSection(&lock);
-                if (stale_start) {
+                if (pending) {
+                    if (on_command) on_command("startup-timeout");
                     apply(false);
                     if (headphone_window) refresh_headphones(headphone_window);
                 }
             }
             return 0;
-        case WM_REFRESH:
+        case WM_REFRESH: {
+            EnterCriticalSection(&lock);
+            bool waiting = cur.waiting_for_radio;
+            LeaveCriticalSection(&lock);
+            if (waiting && !startup_timer_armed)
+                startup_timer_armed = SetTimer(h, 1, 15000, NULL) != 0;
+            else if (!waiting && startup_timer_armed) {
+                KillTimer(h, 1);
+                startup_timer_armed = false;
+            }
             sync_volume_hook();
             apply(false);
             if (headphone_window) refresh_headphones(headphone_window);
             return 0;
+        }
         case WM_HEADPHONES:
+        case WM_RESTORE_PANEL:
             open_headphones(false);
+            if (msg == WM_RESTORE_PANEL && headphone_window) {
+                POINT pos = { (LONG)wp, (LONG)lp };
+                if (MonitorFromPoint(pos, MONITOR_DEFAULTTONULL))
+                    SetWindowPos(headphone_window, NULL, pos.x, pos.y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+            }
             return 0;
         case WM_BALLOON:
             balloon();
@@ -903,7 +931,6 @@ static DWORD WINAPI tray_thread(LPVOID arg) {
     RegisterClassW(&wc);
     hwnd = CreateWindowW(wc.lpszClassName, L"LHDC Streamer", 0, 0, 0, 0, 0, NULL, NULL, wc.hInstance, NULL);
     apply(true);
-    SetTimer(hwnd, 1, 1000, NULL);
     SetEvent(ready);
 
     MSG m;
@@ -1050,6 +1077,10 @@ void tray_update(const tray_status_t *s) {
     LeaveCriticalSection(&lock);
     if (changed) PostMessage(hwnd, WM_REFRESH, 0, 0);
     if (warn[0]) tray_notify("Buds battery low", warn);
+}
+
+void tray_restore_panel(POINT position) {
+    if (hwnd) PostMessage(hwnd, WM_RESTORE_PANEL, (WPARAM)position.x, position.y);
 }
 
 void tray_show_headphones(void) {
